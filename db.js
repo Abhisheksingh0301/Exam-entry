@@ -253,7 +253,8 @@ function searchSubjects(term, date, limit) {
   if (date) {
     return db
       .prepare(
-        `SELECT subcode, dept, MAX(semester) AS semester, MAX(total_scripts) AS total_scripts, doe
+        `SELECT subcode, dept, MAX(semester) AS semester, MAX(total_scripts) AS total_scripts, doe,
+                COALESCE(MAX(TRIM(subtitle)), '') AS subtitle
            FROM subjects_cache
           WHERE doe = ? AND (subcode LIKE ? OR dept LIKE ?)
           GROUP BY subcode
@@ -264,7 +265,8 @@ function searchSubjects(term, date, limit) {
   }
   return db
     .prepare(
-      `SELECT subcode, dept, MAX(semester) AS semester, MAX(total_scripts) AS total_scripts, MIN(doe) AS doe
+      `SELECT subcode, dept, MAX(semester) AS semester, MAX(total_scripts) AS total_scripts, MIN(doe) AS doe,
+              COALESCE(MAX(TRIM(subtitle)), '') AS subtitle
          FROM subjects_cache
         WHERE subcode LIKE ? OR dept LIKE ?
         GROUP BY subcode

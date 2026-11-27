@@ -10,6 +10,7 @@
   var saveBtn = document.getElementById('saveBtn');
   var msgEl = document.getElementById('entryMsg');
   var suggestEl = document.getElementById('subSuggest');
+  var subTitleEl = document.getElementById('subTitle');
   var dateEl = document.getElementById('doe');
   var todayLinkEl = document.getElementById('todayLink');
   var tbody = document.querySelector('#recentTable tbody');
@@ -51,14 +52,30 @@
     subjectEl.value = s.subcode;
     subjectEl.dataset.selected = s.subcode;   // marks a valid, resolved subject
     deptEl.value = (s.dept || '').trim();
+    setSubTitle(s.subtitle);
     setGroups(s.total_scripts);               // auto-select the subject's group count
     typeEl.value = 'REGULAR';                 // default type resets to REGULAR per subject
     refreshPkt();
   }
 
+  // Show the paper title under the Subject box (hidden when there is none).
+  function setSubTitle(t) {
+    if (!subTitleEl) return;
+    t = (t || '').trim();
+    subTitleEl.textContent = t;
+    subTitleEl.hidden = !t;
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
   function clearSubject() {
     subjectEl.dataset.selected = '';
     deptEl.value = '';
+    setSubTitle('');
     pktEl.value = 1;
   }
 
@@ -78,8 +95,9 @@
       return;
     }
     suggestEl.innerHTML = list.map(function (s, i) {
-      return '<li data-i="' + i + '"><span>' + s.subcode + '</span>' +
-             '<small>' + (s.dept || '') + ' &middot; ' + s.total_scripts + ' grp</small></li>';
+      return '<li data-i="' + i + '"><div><span>' + s.subcode + '</span>' +
+             (s.subtitle ? '<em title="' + escHtml(s.subtitle) + '">' + escHtml(s.subtitle) + '</em>' : '') +
+             '</div><small>' + (s.dept || '') + ' &middot; ' + s.total_scripts + ' grp</small></li>';
     }).join('');
     suggestEl.hidden = false;
   }

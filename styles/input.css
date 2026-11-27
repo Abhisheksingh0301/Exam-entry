@@ -13,6 +13,9 @@
 .suggest li span { @apply font-semibold; }
 .suggest li small { @apply text-slate-500 whitespace-nowrap; }
 .suggest li.active, .suggest li:hover { @apply bg-[#eef4ff]; }
+.suggest li > div { @apply flex-1 min-w-0; }
+.suggest li em { @apply block not-italic text-[.75rem] text-slate-500 truncate; }
+.sub-title { @apply mt-1 text-[.8rem] font-semibold text-[#1f3a5f] leading-snug; }
 .suggest li.none { @apply text-slate-400 cursor-default justify-center; }
 
 /* Entry status message (main.js sets .ok / .err) */
