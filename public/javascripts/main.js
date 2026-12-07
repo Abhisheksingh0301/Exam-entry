@@ -54,7 +54,7 @@
     deptEl.value = (s.dept || '').trim();
     setSubTitle(s.subtitle);
     setGroups(s.total_scripts);               // auto-select the subject's group count
-    typeEl.value = 'REGULAR';                 // default type resets to REGULAR per subject
+    typeEl.value = s.default_type || 'REGULAR'; // ARREAR when the Count table has Reg = 0
     refreshPkt();
   }
 

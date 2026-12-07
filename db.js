@@ -244,6 +244,16 @@ function examDates() {
 }
 
 /**
+ * Default Type for a subject: ARREAR when its Count row has Reg = 0 (or blank),
+ * otherwise REGULAR -- including when the subject has no Count row at all.
+ */
+function withDefaultType(s) {
+  const c = required(s.subcode);
+  s.default_type = c && !c.reg ? 'ARREAR' : 'REGULAR';
+  return s;
+}
+
+/**
  * Autocomplete: subjects whose code (or dept) contains the term. When `date`
  * (YYYY-MM-DD) is given, only subjects whose exam is on that day are returned.
  */
@@ -261,7 +271,8 @@ function searchSubjects(term, date, limit) {
           ORDER BY CASE WHEN subcode LIKE ? THEN 0 ELSE 1 END, subcode
           LIMIT ?`
       )
-      .all(date, like, like, bare + '%', limit || 20);
+      .all(date, like, like, bare + '%', limit || 20)
+      .map(withDefaultType);
   }
   return db
     .prepare(
@@ -273,7 +284,8 @@ function searchSubjects(term, date, limit) {
         ORDER BY CASE WHEN subcode LIKE ? THEN 0 ELSE 1 END, subcode
         LIMIT ?`
     )
-    .all(like, like, bare + '%', limit || 12);
+    .all(like, like, bare + '%', limit || 12)
+    .map(withDefaultType);
 }
 
 /** Largest group-count present (>= 4, since letters go up to D). Feeds the dropdown. */

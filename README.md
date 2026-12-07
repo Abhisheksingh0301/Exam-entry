@@ -77,7 +77,8 @@ Note: v4 output targets modern browsers (Chrome/Edge 111+, Safari 16.4+).
    - **Subject** — from `TIME_TABLE.SUBJECT` (current session, joined on `SESSN`).
    - **Dept** — auto-fills from the subject (`TIME_TABLE.DEPARTMENT`).
    - **No. of groups** — `1..TOTAL_SCRIPTS` from `Script_per_candidate`.
-   - **Type** — REGULAR / ARREAR.
+   - **Type** — REGULAR / ARREAR. Defaults to ARREAR when the subject has `Reg = 0` in
+     `dbo.[Count]` (as of the last Sync), otherwise REGULAR; can be changed by hand.
    - **Pkt No.** — auto; resets to 1 per subject, increments after each save.
    - **No. of scripts** — type a number and press **Enter** → row is saved to SQLite,
      Pkt No. increments by 1, and the No.-of-scripts value stays selected for fast re-entry.
