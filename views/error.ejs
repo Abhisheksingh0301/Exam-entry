@@ -1,3 +1,19 @@
-<h1><%= message %></h1>
-<h2><%= error.status %></h2>
-<pre><%= error.stack %></pre>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= message %></title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/stylesheets/tailwind.css" />
+</head>
+<body class="m-0 bg-[#eef1f6] text-[#1f2733]">
+  <%- include('partials/header') %>
+  <main class="px-5.5 py-4.5">
+    <h1 class="text-[1.15rem] font-semibold m-0"><%= message %></h1>
+    <h2><%= error.status %></h2>
+    <pre class="overflow-x-auto"><%= error.stack %></pre>
+  </main>
+  <%- include('partials/footer') %>
+</body>
+</html>

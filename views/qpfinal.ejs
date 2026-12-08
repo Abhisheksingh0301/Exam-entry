@@ -8,10 +8,11 @@
   <link rel="stylesheet" href="/stylesheets/tailwind.css" />
 </head>
 <body class="m-0 bg-[#eef1f6] text-[#1f2733]">
-  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-3.5">
-    <div>
+  <%- include('partials/header', { current: '/qp/final', date: date }) %>
+  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-2">
+    <div class="flex flex-wrap items-baseline gap-x-4">
       <h1 class="text-[1.15rem] font-semibold m-0">Finalised Allotment</h1>
-      <div class="text-[.8rem] opacity-90 mt-0.75">
+      <div class="text-[.8rem] opacity-90">
         Session <strong><%= session || '—' %></strong> &middot; locked rows, column-for-column with <code>dbo.room</code>.
         <% var pendRooms = pending.reduce(function (s, p) { return s + p.rooms; }, 0); %>
         <% if (pending.length) { %>
@@ -22,13 +23,12 @@
       </div>
     </div>
     <div class="flex gap-2.5">
-      <a href="/qp?date=<%= date %>" class="border-0 rounded-md px-3.5 py-2.25 text-[.85rem] font-semibold cursor-pointer bg-white/15 text-white no-underline">&larr; Back to entry</a>
-      <a href="/qp/final.csv?date=<%= encodeURIComponent(date) %>&dept=<%= encodeURIComponent(dept) %>" class="border-0 rounded-md px-3.5 py-2.25 text-[.85rem] font-semibold cursor-pointer bg-white/15 text-white no-underline">Download CSV</a>
+      <a href="/qp/final.csv?date=<%= encodeURIComponent(date) %>&dept=<%= encodeURIComponent(dept) %>" class="border-0 rounded-md px-3 py-1.5 text-[.85rem] font-semibold cursor-pointer bg-white/15 text-white no-underline">Download CSV</a>
       <% var confirmMsg = 'Export ' + pending.length + ' subject(s) to dbo.room?\\n\\nFor each subject this DELETEs its existing rows in dbo.room (matched on SESSN + SUBCODE + DEPT + SEM) and inserts the finalised set.'; %>
       <form method="post" action="/qp/export" class="m-0" onsubmit="return confirm('<%= confirmMsg %>');">
         <input type="hidden" name="date" value="<%= date %>" />
         <input type="hidden" name="dept" value="<%= dept %>" />
-        <button type="submit" class="border-0 rounded-md px-3.5 py-2.25 text-[.85rem] font-semibold cursor-pointer bg-[#2e7d32] text-white disabled:bg-[#93b795] disabled:cursor-not-allowed" <%= pending.length ? '' : 'disabled' %>>
+        <button type="submit" class="border-0 rounded-md px-3 py-1.5 text-[.85rem] font-semibold cursor-pointer bg-[#2e7d32] text-white disabled:bg-[#93b795] disabled:cursor-not-allowed" <%= pending.length ? '' : 'disabled' %>>
           <% var updates = pending.filter(function (p) { return p.exported_on; }).length; %>
           <%= updates ? 'Export / update' : 'Export to SQL Server' %><%= pending.length ? ' (' + pending.length + ')' : '' %>
         </button>
@@ -153,5 +153,7 @@
       <% } %>
     </section>
   </main>
+
+  <%- include('partials/footer') %>
 </body>
 </html>

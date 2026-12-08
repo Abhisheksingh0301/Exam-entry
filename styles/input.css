@@ -102,3 +102,38 @@ tr.flash-row { animation: hl 1s ease; }
 .bar span { @apply absolute left-0 top-0 h-full rounded-full; }
 .bar-start { @apply bg-[#f0ad2e]; }
 .bar-final { @apply bg-[#4caf50]; }
+
+/* Common header / footer (views/partials/header.ejs, footer.ejs) */
+.site-header { @apply bg-[#14273f] text-white flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-5.5 py-2 border-b-2 border-[#c9a24b]; }
+.site-header-office { @apply text-[1.1rem] leading-tight font-bold; font-family: Georgia, "Times New Roman", serif; }
+.site-header-college { @apply text-[.85rem] text-[#e6d3a3]; }
+.site-nav { @apply flex flex-wrap items-center gap-1; }
+.nav-link { @apply block rounded-md px-3 py-1.5 text-[.85rem] font-semibold text-[#d5deea] no-underline cursor-pointer hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c9a24b]; }
+.nav-link[aria-current] { @apply bg-white/15 text-white; }
+.site-footer { @apply flex flex-wrap justify-between gap-x-6 gap-y-1 bg-[#14273f] text-[#b9c5d6] text-[.75rem] px-5.5 py-1.5; }
+.site-footer strong { @apply font-semibold text-white; }
+/* Keeps the footer at the window bottom on short pages, without a flex body
+   (which would upset the page breaks of the printed sheets). */
+@media screen {
+  body { min-height: 100vh; }
+  .site-footer { position: sticky; top: 100vh; }
+}
+
+/* Entry screens (index, qp): the page itself does not scroll; each card scrolls
+   inside the window. Small windows fall back to normal page scrolling. */
+@media screen and (min-width: 901px) and (min-height: 560px) {
+  body.fit-window { display: flex; flex-direction: column; height: 100vh; padding-bottom: 0; overflow: hidden; }
+  .fit-window > * { flex-shrink: 0; }
+  .fit-window > main { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); padding-block: 12px; }
+  .fit-window > main > section { position: static; max-height: 100%; overflow-y: auto; }
+  .fit-window > header button { padding-block: 6px; }
+  .fit-window > .fixed { position: static; order: 1; }          /* qp totals bar, above the footer */
+  .fit-window > .site-footer { position: static; order: 2; }
+}
+/* Laptop-height windows: tighter packet form so Save stays in view. */
+@media screen and (min-width: 901px) and (min-height: 560px) and (max-height: 780px) {
+  .fit-window > main > section { padding-block: 12px; }
+  #entryForm > div { margin-bottom: 6px; }
+  #entryForm > .flex > div { margin-bottom: 0; }
+  #entryForm input, #entryForm select { padding-block: 6px; }
+}

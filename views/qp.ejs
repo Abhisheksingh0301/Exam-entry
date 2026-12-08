@@ -10,26 +10,22 @@
 <%
   var btn        = 'border-0 rounded-md px-3.5 py-2.25 text-[.85rem] font-semibold cursor-pointer transition hover:brightness-110';
   var btnPrimary = btn + ' bg-[#2e7d32] text-white';
-  var btnGhost   = btn + ' bg-white/15 text-white';
   var btnTool    = 'border border-[#c7d0dc] bg-white rounded-md px-2.5 py-1.5 text-[.78rem] font-semibold text-[#24476f] cursor-pointer hover:bg-[#f1f4f8] disabled:opacity-40 disabled:cursor-not-allowed';
   var inp        = 'px-2.5 py-2 border border-[#c7d0dc] rounded-md text-[.9rem] bg-white focus:outline-2 focus:outline-[#2e7d32] focus:border-[#2e7d32]';
   var cardCls    = 'bg-white rounded-[10px] shadow-[0_1px_4px_rgba(0,0,0,0.08)]';
 %>
-<body class="m-0 bg-[#eef1f6] text-[#1f2733] pb-16">
-  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-3.5">
-    <div>
+<body class="fit-window m-0 bg-[#eef1f6] text-[#1f2733] pb-16">
+  <%- include('partials/header', { current: '/qp', date: date }) %>
+  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-2">
+    <div class="flex flex-wrap items-baseline gap-x-4">
       <h1 class="text-[1.15rem] font-semibold m-0">Question Paper Allotment</h1>
-      <div class="text-[.8rem] opacity-90 mt-0.75">
+      <div class="text-[.8rem] opacity-90">
         Session: <strong><%= session || 'not set' %></strong>
         &nbsp;|&nbsp; Campus: <strong><%= campus %></strong>
         <% if (lastSync) { %>&nbsp;|&nbsp; Last sync: <span class="opacity-70"><%= new Date(lastSync).toLocaleString() %></span><% } %>
       </div>
     </div>
     <div class="flex gap-2.5">
-      <a href="/" class="<%= btnGhost %> no-underline">Packet Entry</a>
-      <a href="/qp/progress" class="<%= btnGhost %> no-underline">Progress</a>
-      <a href="/qp/final?date=<%= date %>" class="<%= btnGhost %> no-underline">Finalised</a>
-      <%- include('partials/reportsmenu', { date: date }) %>
       <form method="post" action="/qp/sync" class="m-0"><button class="<%= btnPrimary %>" type="submit">Sync Master Data</button></form>
     </div>
   </header>
@@ -134,6 +130,8 @@
       <div id="problems" class="mt-2" hidden></div>
     </section>
   </main>
+
+  <%- include('partials/footer') %>
 
   <!-- Sticky totals / finalise bar -->
   <div class="fixed inset-x-0 bottom-0 z-30 bg-white border-t border-[#dde3ec] px-5.5 py-2.5 flex items-center gap-5 flex-wrap shadow-[0_-1px_6px_rgba(0,0,0,0.07)]">

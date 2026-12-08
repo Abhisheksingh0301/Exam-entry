@@ -20,11 +20,12 @@
   var cardCls    = 'bg-white rounded-[10px] px-5 py-4.5 shadow-[0_1px_4px_rgba(0,0,0,0.08)]';
   var h2Cls      = 'mt-0 mb-3.5 text-base font-semibold text-[#1f3a5f] flex justify-between items-baseline';
 %>
-<body class="m-0 bg-[#eef1f6] text-[#1f2733]">
-  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-3.5">
-    <div>
+<body class="fit-window m-0 bg-[#eef1f6] text-[#1f2733]">
+  <%- include('partials/header', { current: '/' }) %>
+  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-2">
+    <div class="flex flex-wrap items-baseline gap-x-4">
       <h1 class="text-[1.15rem] font-semibold m-0">Answer Script &mdash; Packet Entry</h1>
-      <div class="text-[.8rem] opacity-90 mt-0.75">
+      <div class="text-[.8rem] opacity-90">
         Session: <strong><%= session || 'not set' %></strong>
         &nbsp;|&nbsp; Subjects loaded: <strong><%= subjects.length %></strong>
         &nbsp;|&nbsp; Total records: <strong id="stTotalTop"><%= stats.total %></strong>
@@ -32,8 +33,6 @@
       </div>
     </div>
     <div class="flex gap-2.5">
-      <a href="/qp" class="<%= btnGhost %> no-underline">QP Allotment</a>
-      <a href="/changes" class="<%= btnGhost %> no-underline">Changes</a>
       <form method="post" action="/sync" class="m-0"><button class="<%= btnGhost %>" type="submit">Sync Master Data</button></form>
       <form method="post" action="/export" class="m-0" onsubmit="return confirm('Export pending packets and group changes to SQL Server?');">
         <button id="exportBtn" class="<%= btnPrimary %> disabled:bg-[#93b795] disabled:cursor-not-allowed disabled:hover:brightness-100" type="submit" <%= (stats.pending + stats.pendingChanges) ? '' : 'disabled' %>>Export to SQL Server (<%= stats.pending %> pkt<% if (stats.pendingChanges) { %>, <%= stats.pendingChanges %> chg<% } %>)</button>
@@ -149,6 +148,8 @@
       </div>
     </section>
   </main>
+
+  <%- include('partials/footer') %>
 
   <script src="/javascripts/main.js"></script>
 </body>

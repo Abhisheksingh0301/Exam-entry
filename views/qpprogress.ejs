@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="/stylesheets/tailwind.css" />
 </head>
 <%
-  var btnGhost = 'border-0 rounded-md px-3.5 py-2.25 text-[.85rem] font-semibold cursor-pointer bg-white/15 text-white no-underline';
 
   // Only dates that actually need a seat plan count as work.
   var work = progress.filter(function (d) { return d.planned > 0; });
@@ -39,17 +38,14 @@
   }
 %>
 <body class="m-0 bg-[#eef1f6] text-[#1f2733]">
-  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-3.5">
-    <div>
+  <%- include('partials/header', { current: '/qp/progress' }) %>
+  <header class="flex justify-between items-center gap-4 flex-wrap bg-[#1f3a5f] text-white px-5.5 py-2">
+    <div class="flex flex-wrap items-baseline gap-x-4">
       <h1 class="text-[1.15rem] font-semibold m-0">Entry Progress</h1>
-      <div class="text-[.8rem] opacity-90 mt-0.75">
+      <div class="text-[.8rem] opacity-90">
         Session: <strong><%= session %></strong> &nbsp;|&nbsp; Campus: <strong><%= campus %></strong>
         &nbsp;|&nbsp; <strong><%= work.length %></strong> exam date(s) need a seat plan
       </div>
-    </div>
-    <div class="flex gap-2.5">
-      <a href="/qp" class="<%= btnGhost %>">&larr; Back to entry</a>
-      <a href="/qp/final" class="<%= btnGhost %>">Finalised</a>
     </div>
   </header>
 
@@ -201,5 +197,7 @@
       </div>
     </section>
   </main>
+
+  <%- include('partials/footer') %>
 </body>
 </html>
