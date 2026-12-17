@@ -107,12 +107,16 @@ router.post('/api/entry', function (req, res) {
       groupsChange = { subcode: subject.subcode, old: subject.total_scripts, new: groupCount };
     }
 
+    // Exam date (from the timetable cache), shown in the Recent Entries table.
+    var doe = rows.length ? data.getPacket(rows[0].id).doe : null;
+
     res.json({
       ok: true,
       saved: rows.map(function (r) {
         return {
           id: r.id, subcode: r.subcode, dept: r.dept, groups: r.groups,
-          paper_type: r.paper_type, pkt_no: r.pkt_no, no_of_scripts: r.no_of_scripts
+          paper_type: r.paper_type, pkt_no: r.pkt_no, no_of_scripts: r.no_of_scripts,
+          doe: doe
         };
       }),
       next_pkt: data.nextPktNo(b.subcode, b.paper_type),
@@ -135,6 +139,13 @@ router.post('/changes/:id/delete', function (req, res) {
   res.redirect('/changes');
 });
 
+/* Count-table Reg/Arr vs. scripts entered so far, for the selected subject. */
+router.get('/api/tally', function (req, res) {
+  var sub = (req.query.subcode || '').trim();
+  if (!sub) return res.json(null);
+  res.json(data.subjectTally(sub));
+});
+
 /* Search saved packets by subject code. */
 router.get('/api/packets', function (req, res) {
   var q = (req.query.q || '').trim();
@@ -147,15 +158,24 @@ router.get('/api/recent', function (req, res) {
   res.json(data.recentPackets(20));
 });
 
-/* Edit a packet's No. of scripts (works for exported rows too -- it re-marks the
-   row pending so the next Export pushes the change to Script_Count). */
+/* Edit a packet's Type and/or No. of scripts (works for exported rows too -- it
+   re-marks the row pending so the next Export pushes the change to Script_Count;
+   a type change on an exported row first removes the old-type row from SQL Server). */
 router.post('/api/entry/:id/update', function (req, res) {
   var n = parseInt(req.body.no_of_scripts, 10);
   if (!Number.isInteger(n) || n <= 0)
     return res.status(400).json({ error: 'No. of scripts must be a positive number' });
-  var row = data.updatePacketScripts(parseInt(req.params.id, 10), n);
-  if (!row) return res.status(404).json({ error: 'Packet not found' });
-  res.json({ ok: true, row: row, stats: data.stats() });
+  var type = req.body.paper_type;
+  if (type !== undefined && PAPER_TYPES.indexOf(type) === -1)
+    return res.status(400).json({ error: 'Invalid type' });
+  data.updatePacket(parseInt(req.params.id, 10), n, type)
+    .then(function (row) {
+      if (!row) return res.status(404).json({ error: 'Packet not found' });
+      res.json({ ok: true, row: row, stats: data.stats() });
+    })
+    .catch(function (err) {
+      res.status(err.status || 500).json({ error: err.status ? err.message : 'Update failed: ' + err.message });
+    });
 });
 
 /* Delete a packet. Pending rows are removed locally; exported rows are also

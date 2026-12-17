@@ -15,6 +15,22 @@
 .suggest li.active, .suggest li:hover { @apply bg-[#eef4ff]; }
 .suggest li > div { @apply flex-1 min-w-0; }
 .suggest li em { @apply block not-italic text-[.75rem] text-slate-500 truncate; }
+.tally { @apply grid grid-cols-3 divide-x divide-[#e3e8ef] border border-[#e3e8ef] rounded-lg bg-[#fafbfd] overflow-hidden; }
+.tally[hidden] { display: none; }
+.tally-tile { @apply px-2.5 py-1.5 min-w-0; }
+.tally-tile[data-k="tot"] { @apply bg-[#f1f5fa]; }
+.tally-label { @apply flex justify-between items-baseline gap-1 text-[.62rem] font-semibold uppercase tracking-wide text-slate-500 leading-tight; }
+.tally-bal { @apply normal-case tracking-normal text-[#8a5a00] tabular-nums whitespace-nowrap; }
+.tally-nums { @apply flex items-baseline gap-1 tabular-nums whitespace-nowrap leading-snug; }
+.tally-nums b { @apply text-[.98rem] font-bold text-[#1f3a5f]; }
+.tally-nums span { @apply text-[.72rem] text-slate-500; }
+.tally-bar { @apply mt-0.5 h-1 rounded-full bg-[#e4e8ee] overflow-hidden; }
+.tally-bar i { @apply block h-full rounded-full bg-[#f0ad2e] transition-all duration-300; width: 0; }
+.tally-tile.ok .tally-bar i { @apply bg-[#2e7d32]; }
+.tally-tile.ok .tally-bal { @apply text-[#1e6b26]; }
+.tally-tile.over .tally-bar i { @apply bg-[#c62828]; }
+.tally-tile.over .tally-bal, .tally-tile.over .tally-nums b { @apply text-[#9a2626]; }
+.tally-tile.nodata .tally-bal { @apply text-slate-400 font-normal; }
 .sub-title { @apply mt-1 text-[.8rem] font-semibold text-[#1f3a5f] leading-snug; }
 .suggest li.none { @apply text-slate-400 cursor-default justify-center; }
 
@@ -37,6 +53,8 @@ tr.flash-row { animation: hl 1s ease; }
 .tag.pend { @apply bg-[#fff1d6] text-[#8a5a00]; }
 .actions-cell { @apply whitespace-nowrap; }
 .edit { @apply border-0 bg-[#e7f0fb] text-[#24476f] rounded-sm cursor-pointer px-1.75 py-px text-[.85rem] mr-1; }
+.edit-dlg { @apply m-auto w-90 max-w-[92vw] p-5 border-0 rounded-[10px]; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.edit-dlg::backdrop { background: rgba(15, 23, 42, .45); }
 .del { @apply border-0 bg-[#fbe6e6] text-[#9a2626] rounded-sm cursor-pointer px-1.75 py-px text-[.9rem]; }
 
 /* ------------------------------------------------------------------ *

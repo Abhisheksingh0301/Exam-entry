@@ -105,6 +105,25 @@
 
         <button type="button" id="saveBtn" class="<%= btnPrimary %> w-full mt-1 py-2.75 text-[.95rem]">Save Packet</button>
         <p id="entryMsg" class="entry-msg"></p>
+
+        <!-- Count table vs. scripts entered, for the selected subject -->
+        <div id="tally" class="tally" title="Scripts entered / Count table" hidden>
+          <div class="tally-tile" data-k="reg">
+            <div class="tally-label"><span>Regular</span><span class="tally-bal"></span></div>
+            <div class="tally-nums"><b class="t-ent">0</b><span class="t-req"></span></div>
+            <div class="tally-bar"><i></i></div>
+          </div>
+          <div class="tally-tile" data-k="arr">
+            <div class="tally-label"><span>Arrear</span><span class="tally-bal"></span></div>
+            <div class="tally-nums"><b class="t-ent">0</b><span class="t-req"></span></div>
+            <div class="tally-bar"><i></i></div>
+          </div>
+          <div class="tally-tile" data-k="tot">
+            <div class="tally-label"><span>Total</span><span class="tally-bal"></span></div>
+            <div class="tally-nums"><b class="t-ent">0</b><span class="t-req"></span></div>
+            <div class="tally-bar"><i></i></div>
+          </div>
+        </div>
       </form>
     </section>
 
@@ -124,13 +143,14 @@
       <div class="overflow-x-auto">
         <table id="recentTable">
           <thead>
-            <tr><th>#</th><th>Subject</th><th>Dept</th><th>Grp</th><th>Type</th><th>Pkt</th><th>Scripts</th><th></th><th></th></tr>
+            <tr><th>#</th><th>Subject</th><th>Date of Exam</th><th>Dept</th><th>Grp</th><th>Type</th><th>Pkt</th><th>Scripts</th><th></th><th></th></tr>
           </thead>
           <tbody>
             <% recent.forEach(function(r, i){ %>
               <tr data-id="<%= r.id %>">
                 <td class="sno"><%= i + 1 %></td>
                 <td><%= r.subcode %></td>
+                <td><%= r.doe ? r.doe.split('-').reverse().join('-') : '' %></td>
                 <td><%= r.dept %></td>
                 <td><%= r.groups %></td>
                 <td><%= r.paper_type %></td>
@@ -138,7 +158,7 @@
                 <td><%= r.no_of_scripts %></td>
                 <td><% if (r.exported) { %><span class="tag ok">exported</span><% } else { %><span class="tag pend">pending</span><% } %></td>
                 <td class="actions-cell">
-                  <button class="edit" data-id="<%= r.id %>" title="edit no. of scripts">&#9998;</button>
+                  <button class="edit" data-id="<%= r.id %>" title="edit type / no. of scripts">&#9998;</button>
                   <button class="del" data-id="<%= r.id %>" data-exported="<%= r.exported ? 1 : 0 %>" title="delete">&times;</button>
                 </td>
               </tr>
@@ -148,6 +168,32 @@
       </div>
     </section>
   </main>
+
+  <!-- Edit packet: Type + No. of scripts -->
+  <dialog id="editDlg" class="edit-dlg">
+    <form id="editForm" method="dialog" novalidate>
+      <h3 class="text-[1rem] font-semibold text-[#1f3a5f] mb-1">Edit packet</h3>
+      <div id="editLabel" class="text-[.82rem] text-slate-500 mb-3"></div>
+      <div class="<%= fld %>">
+        <label class="<%= lbl %>" for="editType">Type</label>
+        <select id="editType" class="<%= inpWhite %>">
+          <% paperTypes.forEach(function(t){ %><option value="<%= t %>"><%= t %></option><% }); %>
+        </select>
+      </div>
+      <div class="<%= fld %>">
+        <label class="<%= lbl %>" for="editScripts">No. of scripts</label>
+        <input id="editScripts" type="number" min="1" step="1" class="<%= inpWhite %>" />
+      </div>
+      <p id="editNote" class="text-[.78rem] text-[#8a5a00] bg-[#fff1d6] rounded-md px-2.5 py-2 mb-3" hidden>
+        This record is already exported &mdash; it will be marked pending and re-exported to update SQL Server.
+      </p>
+      <div id="editErr" class="entry-msg err"></div>
+      <div class="flex justify-end gap-2 mt-2">
+        <button id="editCancel" type="button" class="<%= btn %> bg-slate-200 text-slate-700">Cancel</button>
+        <button id="editSave" type="submit" class="<%= btnPrimary %>">Save</button>
+      </div>
+    </form>
+  </dialog>
 
   <%- include('partials/footer') %>
 

@@ -36,8 +36,50 @@
     groupsEl.value = String(n);
   }
 
+  // Count-table Reg/Arr vs. scripts entered so far for the selected subject.
+  var tallyEl = document.getElementById('tally');
+  var tallySeq = 0;
+  function setTile(k, ent, req) {
+    var tile = tallyEl.querySelector('.tally-tile[data-k="' + k + '"]');
+    var bal = tile.querySelector('.tally-bal');
+    tile.querySelector('.t-ent').textContent = ent;
+    tile.className = 'tally-tile';
+    if (req == null) {
+      tile.querySelector('.t-req').textContent = '';
+      tile.querySelector('.tally-bar i').style.width = '0';
+      tile.classList.add('nodata');
+      bal.textContent = 'no data';
+      return;
+    }
+    tile.querySelector('.t-req').textContent = '/ ' + req;
+    var pct = req > 0 ? Math.min(100, Math.round(ent * 100 / req)) : (ent > 0 ? 100 : 0);
+    tile.querySelector('.tally-bar i').style.width = pct + '%';
+    if (ent === req) { tile.classList.add('ok'); bal.textContent = '✓'; }
+    else if (ent > req) { tile.classList.add('over'); bal.textContent = '+' + (ent - req); }
+    else bal.textContent = '−' + (req - ent);
+  }
+  function refreshTally() {
+    if (!tallyEl) return;
+    var sub = subjectEl.dataset.selected;
+    if (!sub) { tallyEl.hidden = true; return; }
+    var seq = ++tallySeq;
+    fetch('/api/tally?subcode=' + encodeURIComponent(sub))
+      .then(function (r) { return r.json(); })
+      .then(function (t) {
+        if (seq !== tallySeq || !t || subjectEl.dataset.selected !== sub) return;
+        var q = t.required, e = t.entered;
+        var qReg = q ? q.reg || 0 : null, qArr = q ? q.arr || 0 : null;
+        setTile('reg', e.reg, qReg);
+        setTile('arr', e.arr, qArr);
+        setTile('tot', e.reg + e.arr, q ? qReg + qArr : null);
+        tallyEl.hidden = false;
+      })
+      .catch(function () {});
+  }
+
   // Ask the server for the next packet number for the current subject + type.
   function refreshPkt() {
+    refreshTally();
     var sub = subjectEl.value, type = typeEl.value;
     if (!sub || !type) { pktEl.value = 1; return; }
     var url = '/api/nextpkt?subcode=' + encodeURIComponent(sub) +
@@ -76,6 +118,7 @@
     subjectEl.dataset.selected = '';
     deptEl.value = '';
     setSubTitle('');
+    refreshTally();
     pktEl.value = 1;
   }
 
@@ -207,16 +250,24 @@
     msgEl.className = 'entry-msg ' + (ok ? 'ok' : 'err');
   }
 
+  // YYYY-MM-DD -> DD-MM-YYYY (blank if unknown).
+  function fmtDate(d) {
+    if (!d) return '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : d;
+  }
+
   // Build the inner cells for one packet row (handles pending/exported).
   function rowCells(r) {
     var tag = r.exported
       ? '<span class="tag ok">exported</span>'
       : '<span class="tag pend">pending</span>';
-    var edit = '<button class="edit" data-id="' + r.id + '" title="edit no. of scripts">&#9998;</button>';
+    var edit = '<button class="edit" data-id="' + r.id + '" title="edit type / no. of scripts">&#9998;</button>';
     var del = '<button class="del" data-id="' + r.id + '" data-exported="' + (r.exported ? 1 : 0) +
               '" title="delete">&times;</button>';
     return '<td class="sno"></td>' +
       '<td>' + r.subcode + '</td>' +
+      '<td>' + fmtDate(r.doe) + '</td>' +
       '<td>' + r.dept + '</td>' +
       '<td>' + r.groups + '</td>' +
       '<td>' + r.paper_type + '</td>' +
@@ -233,7 +284,8 @@
     tr.className = 'flash-row';
     tr.innerHTML = rowCells({
       id: id, subcode: s.subcode, dept: s.dept, groups: s.groups,
-      paper_type: s.paper_type, pkt_no: s.pkt_no, no_of_scripts: s.no_of_scripts, exported: 0
+      paper_type: s.paper_type, pkt_no: s.pkt_no, no_of_scripts: s.no_of_scripts,
+      doe: s.doe, exported: 0
     });
     tbody.insertBefore(tr, tbody.firstChild);
     renumberRows();
@@ -251,7 +303,7 @@
   // Replace the whole table body with a list of packet rows.
   function renderRows(list) {
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty">No packets found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="empty">No packets found.</td></tr>';
       return;
     }
     tbody.innerHTML = list.map(function (r) {
@@ -306,6 +358,7 @@
         // One entry may create several group rows; add them newest last so A is on top.
         d.saved.slice().reverse().forEach(function (row) { prependRow(row.id, row); });
         updateStats(d.stats);
+        refreshTally();
         var first = d.saved[0];
         var grps = d.saved.map(function (r) { return r.groups; }).join(',');
         var extra = '';
@@ -333,7 +386,18 @@
   // Mouse users: click Save.
   saveBtn.addEventListener('click', savePacket);
 
-  // Edit a packet's No. of scripts (works for exported rows too).
+  // Edit a packet's Type and No. of scripts in a dialog (works for exported rows too).
+  // Cells: 0 #, 1 Subject, 2 Date, 3 Dept, 4 Grp, 5 Type, 6 Pkt, 7 Scripts, 8 status.
+  var editDlg = document.getElementById('editDlg');
+  var editForm = document.getElementById('editForm');
+  var editLabel = document.getElementById('editLabel');
+  var editNote = document.getElementById('editNote');
+  var editType = document.getElementById('editType');
+  var editScripts = document.getElementById('editScripts');
+  var editErr = document.getElementById('editErr');
+  var editSave = document.getElementById('editSave');
+  var editId = null;
+
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.edit') : null;
     if (!btn) return;
@@ -341,29 +405,49 @@
     var row = tbody.querySelector('tr[data-id="' + id + '"]');
     if (!row) return;
     var cells = row.querySelectorAll('td');
-    var wasExported = /exported/.test(cells[7].textContent);
-    var current = cells[6].textContent;
-    var label = cells[1].textContent + ' pkt ' + cells[5].textContent + ' grp ' + cells[3].textContent;
-    var note = wasExported ? '\n(This record is already exported — it will be marked pending and re-exported to update SQL Server.)' : '';
-    var val = prompt('New No. of scripts for ' + label + ':' + note, current);
-    if (val === null) return;
-    var n = parseInt(val, 10);
-    if (!(n > 0)) { alert('Enter a valid positive number.'); return; }
+    var wasExported = /exported/.test(cells[8].textContent);
+    editId = id;
+    editLabel.textContent = cells[1].textContent + ' \u00b7 pkt ' + cells[6].textContent +
+                            ' \u00b7 grp ' + cells[4].textContent;
+    editNote.hidden = !wasExported;
+    editType.value = cells[5].textContent;
+    editScripts.value = cells[7].textContent;
+    editErr.textContent = '';
+    editSave.disabled = false;
+    editDlg.showModal();
+    editScripts.select();
+  });
+
+  document.getElementById('editCancel').addEventListener('click', function () { editDlg.close(); });
+
+  editForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var n = parseInt(editScripts.value, 10);
+    if (!(n > 0)) { editErr.textContent = 'Enter a valid positive number.'; editScripts.focus(); return; }
+    var id = editId;
+    var row = tbody.querySelector('tr[data-id="' + id + '"]');
+    editSave.disabled = true;
+    editErr.textContent = '';
 
     fetch('/api/entry/' + id + '/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ no_of_scripts: n })
+      body: JSON.stringify({ no_of_scripts: n, paper_type: editType.value })
     })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
-        if (!res.ok || !res.d.ok) { alert(res.d.error || 'Update failed'); return; }
-        row.innerHTML = rowCells(res.d.row);
-        row.className = 'flash-row';
+        editSave.disabled = false;
+        if (!res.ok || !res.d.ok) { editErr.textContent = res.d.error || 'Update failed'; return; }
+        editDlg.close();
+        if (row) {
+          row.innerHTML = rowCells(res.d.row);
+          row.className = 'flash-row';
+        }
         renumberRows();
         updateStats(res.d.stats);
+        refreshPkt();
       })
-      .catch(function (err) { alert('Error: ' + err.message); });
+      .catch(function (err) { editSave.disabled = false; editErr.textContent = 'Error: ' + err.message; });
   });
 
   // Delete a pending row (after confirmation).
@@ -375,8 +459,8 @@
     var row = tbody.querySelector('tr[data-id="' + id + '"]');
     var cells = row ? row.querySelectorAll('td') : null;
     var label = cells
-      ? cells[1].textContent + ' pkt ' + cells[5].textContent + ' grp ' + cells[3].textContent +
-        ' (' + cells[6].textContent + ' scripts)'
+      ? cells[1].textContent + ' pkt ' + cells[6].textContent + ' grp ' + cells[4].textContent +
+        ' (' + cells[7].textContent + ' scripts)'
       : 'this packet';
     var msg = exported
       ? 'Delete ' + label + '?\n\nThis record is EXPORTED — it will also be REMOVED from SQL Server (Script_Count).\nThis cannot be undone.'

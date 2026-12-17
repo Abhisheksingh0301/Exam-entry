@@ -248,7 +248,7 @@ function examDates() {
  * otherwise REGULAR -- including when the subject has no Count row at all.
  */
 function withDefaultType(s) {
-  const c = required(s.subcode);
+  const c = packetRequired(s.subcode);
   s.default_type = c && !c.reg ? 'ARREAR' : 'REGULAR';
   return s;
 }
@@ -351,7 +351,35 @@ function updatePacketScripts(id, noOfScripts, remark) {
     ? db.prepare('UPDATE packets SET no_of_scripts = ?, exported = 0 WHERE id = ?').run(noOfScripts, id)
     : db.prepare('UPDATE packets SET no_of_scripts = ?, remark = ?, exported = 0 WHERE id = ?').run(noOfScripts, remark, id);
   if (!info.changes) return null;
-  return db.prepare('SELECT * FROM packets WHERE id = ?').get(id);
+  return getPacket(id);
+}
+
+/**
+ * Edit a packet's Type (REGULAR/ARREAR) and/or No. of scripts. Paper_Type is part
+ * of the Script_Count key, so if an EXPORTED packet changes type, its old row is
+ * deleted from SQL Server first; the local row is then marked pending so the next
+ * Export inserts it under the new type. Throws { status, message } on conflicts.
+ */
+async function updatePacket(id, noOfScripts, paperType) {
+  const p = getPacket(id);
+  if (!p) return null;
+  const typeChanged = paperType && paperType !== p.paper_type;
+  if (typeChanged) {
+    const clash = db.prepare(
+      `SELECT 1 FROM packets WHERE dept = ? AND subcode = ? AND pkt_no = ? AND groups = ?
+          AND paper_type = ? AND sessn = ? AND id <> ?`
+    ).get(p.dept, p.subcode, p.pkt_no, p.groups, paperType, p.sessn, id);
+    if (clash) {
+      const err = new Error('Pkt ' + p.pkt_no + ' grp ' + p.groups + ' already exists for ' +
+                            p.subcode + ' as ' + paperType + '.');
+      err.status = 409;
+      throw err;
+    }
+    if (p.exported) await deleteServerRow(p);
+  }
+  db.prepare('UPDATE packets SET no_of_scripts = ?, paper_type = ?, exported = 0 WHERE id = ?')
+    .run(noOfScripts, typeChanged ? paperType : p.paper_type, id);
+  return getPacket(id);
 }
 
 /** Return the group letters that already exist for this packet key (excl. No_of_Scripts). */
@@ -373,7 +401,7 @@ function searchPackets(term, limit = 500) {
   const like = '%' + term.replace(/[%_]/g, '') + '%';
   return db
     .prepare(
-      `SELECT * FROM packets
+      `SELECT packets.*, (SELECT MIN(c.doe) FROM subjects_cache c WHERE c.subcode = packets.subcode) AS doe FROM packets
         WHERE subcode LIKE ? AND sessn = ${CUR_SESSN}
         ORDER BY subcode, paper_type, pkt_no, groups
         LIMIT ?`
@@ -383,8 +411,30 @@ function searchPackets(term, limit = 500) {
 
 function recentPackets(limit = 20) {
   return db
-    .prepare(`SELECT * FROM packets WHERE sessn = ${CUR_SESSN} ORDER BY id DESC LIMIT ?`)
+    .prepare(`SELECT packets.*, (SELECT MIN(c.doe) FROM subjects_cache c WHERE c.subcode = packets.subcode) AS doe
+                FROM packets WHERE sessn = ${CUR_SESSN} ORDER BY id DESC LIMIT ?`)
     .all(limit);
+}
+
+/**
+ * Count-table figures vs. packets entered so far for one subject (this session).
+ * Each group packet holds the same candidates, so "entered" per type is the total
+ * for a single group (the largest, in case one group is still being entered).
+ */
+function subjectTally(subcode) {
+  const code = String(subcode || '').trim();
+  const entered = { reg: 0, arr: 0 };
+  db.prepare(
+    `SELECT paper_type, MAX(s) AS scripts FROM (
+       SELECT paper_type, groups, SUM(no_of_scripts) AS s
+         FROM packets WHERE subcode = ? AND sessn = ${CUR_SESSN}
+        GROUP BY paper_type, groups)
+      GROUP BY paper_type`
+  ).all(code).forEach(function (r) {
+    if (r.paper_type === 'REGULAR') entered.reg = r.scripts;
+    else if (r.paper_type === 'ARREAR') entered.arr = r.scripts;
+  });
+  return { subcode: code, required: packetRequired(code), entered: entered };
 }
 
 function stats() {
@@ -396,7 +446,7 @@ function stats() {
 }
 
 function getPacket(id) {
-  return db.prepare('SELECT * FROM packets WHERE id = ?').get(id);
+  return db.prepare(`SELECT packets.*, (SELECT MIN(c.doe) FROM subjects_cache c WHERE c.subcode = packets.subcode) AS doe FROM packets WHERE id = ?`).get(id);
 }
 
 function removePacket(id) {
@@ -404,11 +454,10 @@ function removePacket(id) {
 }
 
 /**
- * Delete an already-exported packet: remove it from SQL Server Script_Count
- * (matched on the logical key, so it works even if the count was later edited),
- * then remove the local row.
+ * Remove a packet's row from SQL Server Script_Count (matched on the logical key,
+ * so it works even if the count was later edited).
  */
-async function deleteExportedPacket(p) {
+async function deleteServerRow(p) {
   const pool = await sql.connect(mssqlConfig());
   try {
     await pool.request()
@@ -424,6 +473,11 @@ async function deleteExportedPacket(p) {
   } finally {
     await pool.close();
   }
+}
+
+/** Delete an exported packet from SQL Server Script_Count, then locally. */
+async function deleteExportedPacket(p) {
+  await deleteServerRow(p);
   return removePacket(p.id);
 }
 
@@ -643,6 +697,11 @@ async function exportToSqlServer() {
  * ================================================================== */
 // Seat planning is done for one campus only (dbo.[Count] is keyed by Campus_ID).
 const CAMPUS_ID = parseInt(process.env.CAMPUS_ID || '1', 10);
+// Packet entry checks scripts against BOTH campuses' Count rows added together.
+const PACKET_CAMPUS_IDS = (process.env.PACKET_CAMPUS_IDS || '1,2')
+  .split(',').map(function (x) { return parseInt(x, 10); }).filter(Number.isInteger);
+// Every campus whose Count rows are cached (room allotment + packet entry).
+const COUNT_CAMPUS_IDS = Array.from(new Set([CAMPUS_ID].concat(PACKET_CAMPUS_IDS)));
 
 // Column widths of dbo.room — checked before a subject is finalised so a later
 // export cannot truncate or fail.
@@ -685,6 +744,19 @@ function required(subcode) {
   return db
     .prepare('SELECT reg, arr, total FROM count_cache WHERE subcode = ? AND campus_id = ?')
     .get(String(subcode).trim(), CAMPUS_ID) || null;
+}
+
+/**
+ * Packet-entry figure: Reg/Arr/Total from dbo.[Count] summed over
+ * PACKET_CAMPUS_IDS (campuses 1 and 2). Null when no campus has a row.
+ */
+function packetRequired(subcode) {
+  const ids = PACKET_CAMPUS_IDS.length ? PACKET_CAMPUS_IDS : [CAMPUS_ID];
+  const r = db.prepare(
+    `SELECT COUNT(*) AS n, SUM(reg) AS reg, SUM(arr) AS arr, SUM(total) AS total
+       FROM count_cache WHERE subcode = ? AND campus_id IN (${ids.map(function () { return '?'; }).join(',')})`
+  ).get([String(subcode).trim()].concat(ids));
+  return r && r.n ? { reg: r.reg || 0, arr: r.arr || 0, total: r.total || 0 } : null;
 }
 
 function campusId() { return CAMPUS_ID; }
@@ -1521,20 +1593,22 @@ async function syncQpMaster() {
   const result = { counts: 0, rooms: 0, warnings: [] };
   try {
     try {
-      const rs = await pool.request().input('campus', sql.Int, CAMPUS_ID).query(`
-        SELECT LTRIM(RTRIM(Sub_PCode)) AS subcode, Reg, Arr, Total
+      // Campus list is built from parsed integers, so inlining it is safe.
+      const campusList = COUNT_CAMPUS_IDS.join(',');
+      const rs = await pool.request().query(`
+        SELECT LTRIM(RTRIM(Sub_PCode)) AS subcode, Campus_ID AS campus_id, Reg, Arr, Total
           FROM dbo.[Count]
-         WHERE Campus_ID = @campus
+         WHERE Campus_ID IN (${campusList})
       `);
       const replace = db.transaction(function (rows) {
-        db.prepare('DELETE FROM count_cache WHERE campus_id = ?').run(CAMPUS_ID);
+        db.exec(`DELETE FROM count_cache WHERE campus_id IN (${campusList})`);
         const ins = db.prepare(
           `INSERT INTO count_cache (subcode, campus_id, reg, arr, total)
            VALUES (?, ?, ?, ?, ?)
            ON CONFLICT (subcode, campus_id) DO UPDATE SET
              reg=excluded.reg, arr=excluded.arr, total=excluded.total`
         );
-        for (const r of rows) ins.run(r.subcode, CAMPUS_ID, r.Reg, r.Arr, r.Total || 0);
+        for (const r of rows) ins.run(r.subcode, r.campus_id, r.Reg, r.Arr, r.Total || 0);
       });
       replace(rs.recordset);
       result.counts = rs.recordset.length;
@@ -1582,9 +1656,11 @@ module.exports = {
   insertPacket,
   insertPacketGroups,
   updatePacketScripts,
+  updatePacket,
   existingGroups,
   searchPackets,
   recentPackets,
+  subjectTally,
   stats,
   getPacket,
   removePacket,
