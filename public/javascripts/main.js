@@ -523,6 +523,32 @@
     });
   }
 
+  // CSV button: show a "Save as" dialog where the browser supports it (Chrome/Edge);
+  // otherwise the link falls back to a normal download.
+  var csvBtn = document.getElementById('csvBtn');
+  if (csvBtn && window.showSaveFilePicker) {
+    csvBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var handleP = window.showSaveFilePicker({
+        suggestedName: 'PktDetails.csv',
+        types: [{ description: 'CSV file', accept: { 'text/csv': ['.csv'] } }]
+      });
+      handleP.then(function (handle) {
+        return fetch(csvBtn.href).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.blob();
+        }).then(function (blob) {
+          return handle.createWritable().then(function (w) {
+            return w.write(blob).then(function () { return w.close(); });
+          });
+        });
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return; // user cancelled
+        alert('CSV save failed: ' + (err && err.message || err));
+      });
+    });
+  }
+
   // Start with a clean subject state.
   clearSubject();
   subjectEl.value = '';

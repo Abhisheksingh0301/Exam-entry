@@ -397,16 +397,58 @@ function existingGroups(base, count) {
 }
 
 /** Find saved packets whose subject code contains the term. */
+/**
+ * Search saved packets. Each whitespace-separated word must match the subject
+ * code or the exam date -- the date either as stored (2026-12-16) or as shown
+ * (16-12-2026; "/" or "." also accepted as separators), whole or partial.
+ */
 function searchPackets(term, limit = 500) {
-  const like = '%' + term.replace(/[%_]/g, '') + '%';
+  const words = String(term || '').replace(/[%_]/g, '').split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const conds = [];
+  const args = [];
+  words.forEach(function (w) {
+    const like = '%' + w + '%';
+    const dateLike = '%' + w.replace(/[\/.]/g, '-') + '%';
+    conds.push(`(subcode LIKE ? OR doe LIKE ? OR
+      (substr(doe,9,2) || '-' || substr(doe,6,2) || '-' || substr(doe,1,4)) LIKE ?)`);
+    args.push(like, dateLike, dateLike);
+  });
+  args.push(limit);
   return db
     .prepare(
-      `SELECT packets.*, (SELECT MIN(c.doe) FROM subjects_cache c WHERE c.subcode = packets.subcode) AS doe FROM packets
-        WHERE subcode LIKE ? AND sessn = ${CUR_SESSN}
-        ORDER BY subcode, paper_type, pkt_no, groups
+      `SELECT * FROM (
+         SELECT packets.*, (SELECT MIN(c.doe) FROM subjects_cache c WHERE c.subcode = packets.subcode) AS doe
+           FROM packets WHERE sessn = ${CUR_SESSN}
+       ) WHERE ${conds.join(' AND ')}
+        ORDER BY doe, subcode, paper_type, pkt_no, groups
         LIMIT ?`
     )
-    .all(like, limit);
+    .all(...args);
+}
+
+/**
+ * Every packet of the current session (exported and pending) in the
+ * PACKET_TEMPLATE / PktDetails.csv layout. MARKS is always 0.
+ */
+function packetTemplateRows() {
+  return db
+    .prepare(
+      `SELECT CASE dept
+                WHEN 'M.Sc'       THEN 'M. SC.'
+                WHEN 'PG-DIPLOMA' THEN 'P.G. DIPLOMA'
+                ELSE dept END AS DEPARTMENT,
+              subcode       AS SUBJECT,
+              pkt_no        AS PACKET_NO,
+              groups        AS GROUP_CODE,
+              0             AS MARKS,
+              no_of_scripts AS NO_OF_SCRIPTS,
+              paper_type    AS PACKET_TYPE
+         FROM packets
+        WHERE sessn = ${CUR_SESSN}
+        ORDER BY DEPARTMENT, SUBJECT, PACKET_NO, GROUP_CODE`
+    )
+    .all();
 }
 
 function recentPackets(limit = 20) {
@@ -1659,6 +1701,7 @@ module.exports = {
   updatePacket,
   existingGroups,
   searchPackets,
+  packetTemplateRows,
   recentPackets,
   subjectTally,
   stats,

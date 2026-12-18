@@ -32,7 +32,8 @@
         <% if (lastSync) { %>&nbsp;|&nbsp; Last sync: <span class="opacity-70"><%= new Date(lastSync).toLocaleString() %></span><% } %>
       </div>
     </div>
-    <div class="flex gap-2.5">
+    <div class="flex gap-2.5 items-center">
+      <a id="csvBtn" href="/packets.csv" title="Download all packets as PktDetails.csv" class="rounded-md px-2 py-1 text-[.72rem] font-semibold text-white bg-white/15 no-underline transition hover:brightness-110">CSV</a>
       <form method="post" action="/sync" class="m-0"><button class="<%= btnGhost %>" type="submit">Sync Master Data</button></form>
       <form method="post" action="/export" class="m-0" onsubmit="return confirm('Export pending packets and group changes to SQL Server?');">
         <button id="exportBtn" class="<%= btnPrimary %> disabled:bg-[#93b795] disabled:cursor-not-allowed disabled:hover:brightness-100" type="submit" <%= (stats.pending + stats.pendingChanges) ? '' : 'disabled' %>>Export to SQL Server (<%= stats.pending %> pkt<% if (stats.pendingChanges) { %>, <%= stats.pendingChanges %> chg<% } %>)</button>
@@ -137,7 +138,7 @@
         </span>
       </h2>
       <div class="flex gap-2 mb-3">
-        <input id="pktSearch" type="text" placeholder="Search saved packets by subject code..." autocomplete="off" class="<%= inpWhite %> flex-1" />
+        <input id="pktSearch" type="text" placeholder="Search saved packets by subject code or date of exam (e.g. 16-12-2026)..." autocomplete="off" class="<%= inpWhite %> flex-1" />
         <button id="pktSearchClear" class="<%= btn %> bg-slate-500 text-white px-3 py-2" type="button" hidden>Clear</button>
       </div>
       <div class="overflow-x-auto">

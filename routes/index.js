@@ -216,6 +216,21 @@ router.post('/sync', function (req, res) {
     });
 });
 
+/* Full packet list as PktDetails.csv (PACKET_TEMPLATE layout), rebuilt on every request. */
+router.get('/packets.csv', function (req, res) {
+  var cols = ['DEPARTMENT', 'SUBJECT', 'PACKET_NO', 'GROUP_CODE', 'MARKS', 'NO_OF_SCRIPTS', 'PACKET_TYPE'];
+  var out = [cols.join(',')];
+  data.packetTemplateRows().forEach(function (r) {
+    out.push(cols.map(function (c) {
+      return '"' + (r[c] == null ? '' : String(r[c])).replace(/"/g, '""') + '"';
+    }).join(','));
+  });
+  res.type('text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="PktDetails.csv"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(out.join('\r\n') + '\r\n');
+});
+
 /* Export pending packets: SQLite -> SQL Server dbo.Script_Count. */
 router.post('/export', function (req, res) {
   data.exportToSqlServer()
